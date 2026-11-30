@@ -25,14 +25,11 @@ Für mehrere Geräte **eindeutiges Basis-Topic** setzen, beispielsweise `wtt2mqt
 | `<base>/state/communication_error` | `ok` / Fehlertext | Ergebnis der zuletzt bearbeiteten Transaktion |
 | `<base>/state/fault_count` | Zahl / `unknown` | Anzahl gespeicherter Fehler |
 | `<base>/state/faults` | JSON-Array | `code`, `count`, `text`; nur zusammen mit `fault_count`/Alter interpretieren |
-| `<base>/state/psa_temperature_c` | Zahl °C / `unknown` | PSA DID `C0`, WTT-Thermistor-Lookup |
-| `<base>/state/psa_supply_voltage_v` | Zahl V / `unknown` | PSA DID `C1`, WTT-Skalierung |
-| `<base>/state/psa_online` | `true` / `false` | PSA-KWP-Antwort innerhalb der letzten 15 s |
-| `<base>/state/psa_fault_count` | Zahl / `unknown` | PSA-Fehlerdatensätze aus `17 FF 00` |
-| `<base>/state/psa_faults` | JSON-Array | `code` als 16-Bit-Rohcode, optional `webasto_code`/`text` für WTT-zugeordnete Klassen plus `raw_data` (drei nicht zugeordnete Zusatzbytes) |
-| `<base>/state/psa_raw_signals` | JSON-Array | DIDs und rohe Antwortbytes; unbekannte Felder absichtlich nicht umbenannt |
-| `<base>/state/psa_measurement_age_seconds` | Zahl / `-1` | Alter der letzten C0/C1-Messung |
-| `<base>/psa_availability` | `online` / `offline` | letzte gültige PSA-Antwort |
+| `<base>/state/blower_percent`, `metering_pump_percent`, `glow_percent` | Zahl / `unknown` | Ansteuerung in Prozent, soweit vom Protokoll geliefert |
+| `<base>/state/circulation_pump`, `vehicle_fan` | `true` / `false` / `unknown` | Aktorstatus, soweit vom Protokoll geliefert |
+| `<base>/control_availability` | `online` / `offline` | Steuerung im aktiven Protokoll verf?gbar |
+
+PSA-KWP speist die gemeinsamen Topics f?r Temperatur, Spannung, Flamme, Verf?gbarkeit und Fehler. PSA-Fehler behalten im gemeinsamen Fehlerarray ihren 16-Bit-Rohcode und gegebenenfalls die zugeordnete Webasto-Fehlerklasse.
 | `<base>/state/remaining_seconds` | Zahl | verbleibende Zeit der eigenen Anforderung |
 | `<base>/state/command_result` | Ergebnistext | tatsächlicher Ausgang der lokalen Steuerungsverarbeitung |
 | `<base>/status` | JSON-Objekt | optionales vollständiges Snapshot, unabhängig von Einzel-Topics |
@@ -65,6 +62,6 @@ Discovery unter `homeassistant/<domain>/<MAC-ID>/<key>/config` legt ein gemeinsa
 - Binary-Sensor für beobachtete Flamme.
 - Schalter **Heizanforderung** mit `START`/`STOP`, Zustandsrückmeldung und `retain: false` für Befehle.
 
-Der Schalter ist kein Raumthermostat: WTT2MQTT implementiert keine Temperatursollwertregelung. Alle Entities berücksichtigen sowohl ESP-Availability als auch Heater-Availability. Optionale Messwerte bleiben bei fehlendem Register unbekannt. Discovery wird nach Verbindung und bei `homeassistant/status = online` erneut gesendet. Abschalten von Discovery und Neustart am selben Broker/Basis-Topic löscht die eigenen Konfigurationen durch leere retained Payloads.
+Der Schalter ist kein Raumthermostat: WTT2MQTT implementiert keine Temperatursollwertregelung. Alle Entities berücksichtigen sowohl ESP-Availability als auch Heater-Availability. Optionale Messwerte bleiben bei fehlendem Register unbekannt. Bei aktiviertem Discovery wird die Konfiguration nach Verbindung und bei `homeassistant/status = online` erneut gesendet. Bei deaktiviertem Discovery bleibt die Firmware auf den Discovery-Topics stumm. Bereits gespeicherte Konfigurationen bei Bedarf am Broker mit einer leeren retained Nachricht pro eigenem `.../config`-Topic löschen.
 
 MQTT-Login allein ersetzt keine Broker-Zugriffsregeln. Für eine externe Automatisierung im lokalen Broker nur die vorgesehenen Topics freigeben.

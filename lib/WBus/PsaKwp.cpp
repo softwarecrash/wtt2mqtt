@@ -102,7 +102,7 @@ void PsaKwp::finish(uint32_t now, Snapshot& state, bool valid, const uint8_t* pd
     phase_=Gap; since_=now; txSize_=txAt_=rxSize_=0;
 }
 
-bool PsaKwp::parseFrame(const uint8_t* frame, size_t n, Snapshot& state) {
+bool PsaKwp::parseFrame(uint32_t now, const uint8_t* frame, size_t n, Snapshot& state) {
     if(n<5 || (frame[0]&0xC0)!=0x80 || frame[1]!=0xF1 || frame[2]!=0x01) return false;
     size_t payload=frame[0]&0x3F, frameSize=payload+4;
     if(!payload || frameSize!=n) return false;
@@ -112,12 +112,12 @@ bool PsaKwp::parseFrame(const uint8_t* frame, size_t n, Snapshot& state) {
     const uint8_t* pdu=frame+3;
     size_t pduSize=payload;
     if(pdu[0]==0x7F && pduSize>=3 && pdu[1]==(step_==FaultStep?0x17:0x21)) {
-        finish(millis(),state,false); return true;
+        finish(now,state,false); return true;
     }
     bool valid=false;
     if(step_==FaultStep) valid=pdu[0]==0x57 && pduSize>=2 && pdu[1]<=12 && pduSize==size_t(2+pdu[1]*5);
     else valid=pduSize>=2 && pdu[0]==0x61 && pdu[1]==dids[step_];
-    if(valid) finish(millis(),state,true,pdu,pduSize);
+    if(valid) finish(now,state,true,pdu,pduSize);
     return valid;
 }
 
@@ -133,7 +133,7 @@ void PsaKwp::receive(uint32_t now, Snapshot& state) {
         size_t frameSize=size_t(rx_[off]&0x3F)+4;
         if(frameSize>sizeof rx_) { ++off; continue; }
         if(rxSize_-off<frameSize) break;
-        if(parseFrame(rx_+off,frameSize,state)) return;
+        if(parseFrame(now,rx_+off,frameSize,state)) return;
         off+=frameSize;
     }
     if(elapsed(now,since_,1000)) finish(now,state,false);

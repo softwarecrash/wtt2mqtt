@@ -26,6 +26,6 @@ private:
     void send(uint32_t now);
     void receive(uint32_t now, Snapshot& state);
     void finish(uint32_t now, Snapshot& state, bool valid, const uint8_t* pdu = nullptr, size_t size = 0);
-    bool parseFrame(const uint8_t* frame, size_t n, Snapshot& state);
+    bool parseFrame(uint32_t now, const uint8_t* frame, size_t n, Snapshot& state);
 };
 }

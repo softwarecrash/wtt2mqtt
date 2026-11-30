@@ -10,6 +10,8 @@
 #include <driver/gpio.h>
 static Config config;
 class UartPort final: public wtt::Port {
+    // Isolate GPIO edge instrumentation from the UART receive path.
+    static constexpr bool CaptureRxEdges = false;
     HardwareSerial serial_{1}; bool attached_ = false;
     std::atomic<uint32_t> errors_[6]{};
     portMUX_TYPE timingMux_ = portMUX_INITIALIZER_UNLOCKED;
@@ -29,7 +31,11 @@ class UartPort final: public wtt::Port {
     }
 public:
     void drive(bool high) override {
-        if (attached_) { gpio_intr_disable(static_cast<gpio_num_t>(rxPin_)); detachInterrupt(rxPin_); serial_.end(); attached_ = false; }
+        if (attached_) {
+            if (CaptureRxEdges) detachInterrupt(rxPin_);
+            serial_.end();
+            attached_ = false;
+        }
         // RXD is open-drain. Keep a defined idle level while UART is detached.
         rxPin_=config.rx; pinMode(rxPin_,INPUT_PULLUP);
         pinMode(config.tx,OUTPUT); digitalWrite(config.tx,high ? HIGH : LOW);
@@ -38,14 +44,19 @@ public:
         configure(2400,true);
     }
     bool configure(uint32_t baud, bool even) override {
-        if (attached_) { gpio_intr_disable(static_cast<gpio_num_t>(rxPin_)); detachInterrupt(rxPin_); serial_.end(); }
+        if (attached_) {
+            if (CaptureRxEdges) detachInterrupt(rxPin_);
+            serial_.end();
+        }
         serial_.begin(baud,even ? SERIAL_8E1 : SERIAL_8N1,config.rx,config.tx); attached_ = true;
         rxPin_ = config.rx;
         // Apply after begin(): UART pin setup may reset the GPIO pull mode.
         // Do not use pinMode here, which could change the UART pin routing.
         gpio_set_pull_mode(static_cast<gpio_num_t>(rxPin_),GPIO_PULLUP_ONLY);
-        attachInterruptArg(rxPin_,rxChanged,this,CHANGE);
-        gpio_intr_disable(static_cast<gpio_num_t>(rxPin_));
+        if (CaptureRxEdges) {
+            attachInterruptArg(rxPin_,rxChanged,this,CHANGE);
+            gpio_intr_disable(static_cast<gpio_num_t>(rxPin_));
+        }
         // HardwareSerial::end() clears this callback, so reattach after each break.
         // The driver task only increments counters; USB/logging stay in our loop.
         serial_.onReceiveError([this](hardwareSerial_error_t error) {
@@ -56,6 +67,7 @@ public:
     }
     int read() override { return attached_ && serial_.available() ? serial_.read() : -1; }
     void timing(const char* label,bool start) override {
+        if (!CaptureRxEdges) return;
         if(start) {
             rxPin_=config.rx;
             if(!attached_) { pinMode(rxPin_,INPUT_PULLUP); attachInterruptArg(rxPin_,rxChanged,this,CHANGE); }
@@ -78,6 +90,10 @@ public:
         }
     }
     void write(const uint8_t* b,size_t n) override {
+        if (!CaptureRxEdges) {
+            serial_.write(b,n);
+            return;
+        }
         wakeTiming_=false;
         portENTER_CRITICAL(&timingMux_);
         timing_.start(micros(),digitalRead(rxPin_)); timingActive_ = true;
@@ -87,17 +103,22 @@ public:
     }
     void writePart(const uint8_t* b,size_t n) override { serial_.write(b,n); }
     void reportErrors() {
-        gpio_intr_disable(static_cast<gpio_num_t>(rxPin_));
-        portENTER_CRITICAL(&timingMux_);
-        timingActive_ = false; RxTiming timing = timing_;
-        portEXIT_CRITICAL(&timingMux_);
-        timing.finish(micros());
+        RxTiming timing;
+        if (CaptureRxEdges) {
+            gpio_intr_disable(static_cast<gpio_num_t>(rxPin_));
+            portENTER_CRITICAL(&timingMux_);
+            timingActive_ = false;
+            timing = timing_;
+            portEXIT_CRITICAL(&timingMux_);
+            timing.finish(micros());
+        }
         uint32_t counts[6]{};
         for (unsigned i=1; i<6; ++i) counts[i]=errors_[i].exchange(0,std::memory_order_relaxed);
         logLine("UART since last result: parity=%lu frame=%lu break=%lu fifo=%lu buffer=%lu RX=%s",
                 (unsigned long)counts[UART_PARITY_ERROR],(unsigned long)counts[UART_FRAME_ERROR],
                 (unsigned long)counts[UART_BREAK_ERROR],(unsigned long)counts[UART_FIFO_OVF_ERROR],
                 (unsigned long)counts[UART_BUFFER_FULL_ERROR],digitalRead(config.rx) ? "HIGH":"LOW");
+        if (!CaptureRxEdges) return;
         char samples[145]{}; size_t pos=0;
         for (unsigned i=0; i<timing.stored && pos+13<sizeof samples; ++i)
             pos+=snprintf(samples+pos,sizeof(samples)-pos,"%c%lu ",timing.sampleHigh[i] ? 'H':'L',(unsigned long)timing.duration[i]);

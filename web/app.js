@@ -104,10 +104,19 @@ async function refresh() {
     const s = latest = await api('status');
     text('connection',s.protocol_detection_active ? 'Protokollerkennung läuft …' : s.protocol_ready ? (s.protocol_control_supported ? `${s.active_protocol} · ${s.online ? 'online':'keine W-Bus-Antwort'}` : `${s.active_protocol} erkannt · derzeit nur Diagnose, keine Steuerung`) : 'Kein Protokoll bestätigt');
     text('psaIdentification',s.psa_identification_raw ?? '—');
-    $('psaPanel').hidden = !String(s.active_protocol ?? '').startsWith('PSA');
+    const isPsa = s.protocol_ready && String(s.active_protocol ?? '').startsWith('PSA');
+    $('psaPanel').hidden = !isPsa;
     text('psaOnline',s.psa_online ? 'online':'offline');
-    text('psaTemperature',s.psa_temperature_c === null ? '—' : Number(s.psa_temperature_c).toFixed(1));
-    text('psaVoltage',s.psa_supply_voltage_v === null ? '—' : Number(s.psa_supply_voltage_v).toFixed(2));
+    const actuators = isPsa && s.psa_online ? s.psa_actuators ?? {} : {};
+    $('actuators').hidden = !isPsa;
+    for (const [id, value] of [['blower',actuators.blower_percent],['pump',actuators.metering_pump_percent],['glow',actuators.glow_percent]]) {
+      const meter = $(id + 'Meter');
+      meter.hidden = value == null;
+      if (value != null) meter.value = value;
+      text(id + 'Value', value == null ? '—' : value + ' %');
+    }
+    const onOff = value => value == null ? '—' : value ? 'Ein' : 'Aus';
+    details('actuatorStates', [['Umwälzpumpe',onOff(actuators.circulation_pump)],['Fahrzeuggebläse',onOff(actuators.vehicle_fan)]]);
     text('psaAge',s.psa_measurement_age_seconds < 0 ? 'Noch keine dekodierten PSA-Messwerte' : `Messwerte vor ${s.psa_measurement_age_seconds} s aktualisiert`);
     details('psaRawSignals',(s.psa_raw_signals??[]).map(v=>[v.did, v.raw === undefined ? `0x${Number(v.raw_high).toString(16).padStart(2,'0').toUpperCase()} 0x${Number(v.raw_low).toString(16).padStart(2,'0').toUpperCase()}` : `0x${Number(v.raw).toString(16).padStart(2,'0').toUpperCase()}`]));
     text('psaFaultState',s.psa_fault_count === null ? 'Keine gültige PSA-Fehlerliste vorhanden' : `${s.psa_fault_count} Fehlerdatensätze · Abfrage vor ${s.psa_fault_age_seconds} s`);
@@ -118,8 +127,15 @@ async function refresh() {
     const outcomes={untested:'Nicht getestet',no_echo:'Kein Echo',echo_only:'Nur Echo, keine Antwort',invalid_response:'Ungültige Antwort',negative_response:'Gültige negative Antwort',positive_response:'Gültige positive Antwort',unsupported_transport:'UART-Profil nicht verfügbar'};
     text('protocolScanState',s.scan_active ? `Suche läuft: Profil ${s.scan_profile+1}/${(s.scan_results??[]).length}` : (s.scan_results??[]).some(p=>p.result!=='untested') ? (s.protocol_ready ? `${s.active_protocol} ausgewählt` : 'Suche beendet / abgebrochen; kein Protokoll ausgewählt') : 'Noch nicht gestartet');
     details('protocolScanResults',(s.scan_results??[]).map(p=>[p.name,outcomes[p.result]??p.result]));
-    text('phase',phases[s.phase] ?? s.phase); text('temperature',s.temperature); text('voltage',s.voltage?.toFixed(2)); text('power',s.power);
-    text('flame',s.flame === null ? '—' : s.flame ? 'Ja':'Nein'); text('commandResult',s.command_result);
+    const temperature = isPsa ? (s.psa_online ? s.psa_temperature_c : null) : s.temperature;
+    const voltage = isPsa ? (s.psa_online ? s.psa_supply_voltage_v : null) : s.voltage;
+    const flame = isPsa ? actuators.flame : s.flame;
+    text('phase',isPsa ? (s.psa_online ? 'Online' : 'Offline') : phases[s.phase] ?? s.phase);
+    text('temperature',isPsa ? temperature?.toFixed(1) : temperature);
+    text('voltage',voltage?.toFixed(2));
+    $('power').closest('article').hidden = isPsa;
+    text('power',s.power);
+    text('flame',flame == null ? '—' : flame ? 'Ja':'Nein'); text('commandResult',s.command_result);
     text('remaining',s.requested ? `Heizanforderung aktiv · noch ${Math.ceil(s.remaining_seconds/60)} Minuten` : 'Keine eigene Heizanforderung aktiv');
     $('start').disabled = !s.protocol_control_supported || !s.online || s.temperature === null || s.cooldown || s.requested || s.flame !== false || s.ota_active;
     $('stop').disabled = !s.protocol_control_supported || !!s.scan_active || !!s.ota_active;

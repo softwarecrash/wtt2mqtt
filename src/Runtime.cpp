@@ -101,6 +101,23 @@ void stateJson(JsonDocument& d) {
     if(s.psaIdentification[0]) d["psa_identification_raw"] = s.psaIdentification;
     else d["psa_identification_raw"] = nullptr;
     d["psa_online"] = s.psaOnline;
+    // WTT PSA display fields: C4/C5/C6 are percentages, C8 carries
+    // actuator status bits and C9 bit 5 indicates flame detection.
+    auto actuators = d["psa_actuators"].to<JsonObject>();
+    const auto hasPsaSignal = [&](unsigned index) {
+        return s.psaOnline && (s.psaValidMask & (1u << index));
+    };
+    const char* percentFields[] = {"blower_percent", "metering_pump_percent", "glow_percent"};
+    for (unsigned i = 0; i < 3; ++i) {
+        const unsigned index = 4 + i;
+        if (hasPsaSignal(index) && s.psaRaw[index] <= 100)
+            actuators[percentFields[i]] = s.psaRaw[index];
+    }
+    if (hasPsaSignal(8)) {
+        actuators["circulation_pump"] = bool(s.psaRaw[8] & 0x04);
+        actuators["vehicle_fan"] = bool(s.psaRaw[8] & 0x10);
+    }
+    if (hasPsaSignal(9)) actuators["flame"] = bool(s.psaRaw[9] & 0x20);
     d["psa_temperature_c"] = nullptr; d["psa_supply_voltage_v"] = nullptr;
     if(s.psaValidMask & 0x0001) d["psa_temperature_c"] = s.psaTemperatureC;
     if(s.psaValidMask & 0x0002) d["psa_supply_voltage_v"] = s.psaSupplyVoltage;
