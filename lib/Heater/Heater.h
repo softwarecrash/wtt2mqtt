@@ -17,6 +17,7 @@ struct Snapshot {
     uint32_t psaAt = 0, psaMeasurementAt = 0, psaFaultAt = 0, psaFailures = 0, psaSuccesses = 0;
     uint16_t psaValidMask = 0;
     uint8_t psaRaw[14] = {}, psaRaw2[14] = {}, psaFaultCount = 0, psaFaultExtra[12][3] = {}, psaFaultCommonCodes[12] = {};
+    uint8_t psaDurationMinutes[2] = {};
     uint16_t psaFaultCodes[12] = {};
     int workHours = -1, workMinutes = -1, operatingHours = -1, operatingMinutes = -1, starts = -1;
     char device[33] = {}, version[16] = {}, manufacture[16] = {};

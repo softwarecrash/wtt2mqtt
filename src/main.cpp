@@ -16,7 +16,7 @@ class UartPort final: public wtt::Port {
     std::atomic<uint32_t> errors_[6]{};
     portMUX_TYPE timingMux_ = portMUX_INITIALIZER_UNLOCKED;
     RxTiming timing_;
-    uint8_t rxPin_ = 16;
+    uint8_t rxPin_ = WTT_DEFAULT_RX_GPIO;
     bool timingActive_ = false;
     bool wakeTiming_ = false, wakeInitialHigh_ = true;
     uint32_t wakeAt_ = 0;
@@ -142,6 +142,7 @@ static void copyPsaState(const wtt::Snapshot& from,wtt::Snapshot& to) {
     to.psaFailures=from.psaFailures; to.psaSuccesses=from.psaSuccesses; to.psaValidMask=from.psaValidMask;
     to.psaFaultCount=from.psaFaultCount;
     memcpy(to.psaRaw,from.psaRaw,sizeof to.psaRaw); memcpy(to.psaRaw2,from.psaRaw2,sizeof to.psaRaw2);
+    memcpy(to.psaDurationMinutes,from.psaDurationMinutes,sizeof to.psaDurationMinutes);
     memcpy(to.psaFaultCodes,from.psaFaultCodes,sizeof to.psaFaultCodes);
     memcpy(to.psaFaultExtra,from.psaFaultExtra,sizeof to.psaFaultExtra);
     memcpy(to.psaFaultCommonCodes,from.psaFaultCommonCodes,sizeof to.psaFaultCommonCodes);
@@ -163,7 +164,7 @@ static void configureProtocolUart(int profile) {
     else port.uart();
 }
 static const char* activeProtocolName() {
-    return activeProtocol<0 ? "Kein Protokoll erkannt" : wtt::ProtocolScan::name(unsigned(activeProtocol));
+    return activeProtocol<0 ? "No protocol detected" : wtt::ProtocolScan::name(unsigned(activeProtocol));
 }
 static void trace(const char* direction,const uint8_t* b,size_t n) {
     char text[193]; size_t k = 0;

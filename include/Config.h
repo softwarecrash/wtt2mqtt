@@ -8,7 +8,7 @@ struct Config {
     // "auto" probes every supported profile; other values map to ProtocolScan profiles.
     String protocol = "auto";
     uint16_t port = 1883, publishSeconds = 10;
-    uint8_t rx = 16, tx = 17, minutes = 30;
+    uint8_t rx = WTT_DEFAULT_RX_GPIO, tx = WTT_DEFAULT_TX_GPIO, minutes = 30;
     bool discovery = true, json = true;
     bool webAuthEnabled() const { return !adminUser.isEmpty() && !adminPassword.isEmpty(); }
     void begin();

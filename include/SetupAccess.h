@@ -4,7 +4,8 @@
 namespace setupAccess {
 // One allowlist for the open AP, checked before authentication or request handling.
 inline bool asset(const char* path) {
-    return path && (!strcmp(path,"/setup.html") || !strcmp(path,"/setup.js") || !strcmp(path,"/style.css"));
+    return path && (!strcmp(path,"/setup.html") || !strcmp(path,"/setup.js") ||
+        !strcmp(path,"/wifi-icon.js") || !strcmp(path,"/style.css"));
 }
 inline bool allowed(const char* path, bool get, bool post) {
     if (!path) return false;

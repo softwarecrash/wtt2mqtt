@@ -21,7 +21,7 @@ Nicht implementiert: freie Roh-Schreibbefehle, Entriegeln/Fehlerlöschen, Aktort
 
 ## Hardware und Verdrahtung
 
-ESP32-S3 SuperMini, 4 MB Flash, externer stabiler 3,3-V-Wandler und TJA1020. Standard **GPIO16 RX / GPIO17 TX**, in der Weboberfläche änderbar; USB GPIO19/20 bleibt frei. Der TJA1020 benötigt zusätzlich seine busseitige Batteriespannung; 3,3 V versorgen den ESP32, nicht den BAT-Anschluss des Transceivers.
+ESP32-S3 SuperMini, 4 MB Flash, externer stabiler 3,3-V-Wandler und TJA1020. Standard **GPIO8 RX / GPIO9 TX**, in der Weboberfläche änderbar; USB GPIO19/20 bleibt frei. Der TJA1020 benötigt zusätzlich seine busseitige Batteriespannung; 3,3 V versorgen den ESP32, nicht den BAT-Anschluss des Transceivers.
 
 Siehe **[Verdrahtungsplan und Modulhinweise](docs/WIRING.md)**. Ob GPIO17 bei deinem konkreten SuperMini herausgeführt ist, muss anhand der Platine geprüft werden. Webasto-Stecker unterscheiden sich nach Ausführung; es wird keine universelle Pinbelegung behauptet. Nur ein W-Bus-Master darf gleichzeitig steuern.
 
@@ -73,7 +73,7 @@ Das Live-Log und das USB-Log scrollen automatisch zum neuesten Eintrag. **Sperre
 
 Start/Stopp im Dashboard oder über [MQTT](docs/MQTT.md). „Diagnose lesen“ fragt die freigegebenen Lese-Register ab. Der Debugbereich zeigt TX/RX und Ergebnisse. USB-Befehle: `status`, `diagnose`, `stop`, `credentials`. Start über USB ist bewusst nicht freigegeben. Der zusätzliche Browser-WebSerial-Zugang benötigt Chrome/Edge und einen sicheren Ursprung (HTTPS/localhost); über die normale HTTP-Geräteseite ist stattdessen das Live-Log nutzbar.
 
-Lokales OTA: Unter **Einstellungen → Firmware-Update** die Datei **`firmware/WTT2MQTT_esp32s3_supermini_V0.1.0.bin.ota`** wählen. Auch ein App-Image mit Endung `.bin` wird akzeptiert. **Kein angeschlossenes oder versorgtes Heizgerät und keine Messwerte erforderlich.** Der angenommene Nachlauf und die initiale Startsperre blockieren das Update nicht. Nur eine eigene aktive oder gerade startende Heizanforderung muss zuvor beendet werden; während des Updates werden neue Starts abgewiesen. Im Setup-AP bleibt OTA entsprechend der WLAN-only-Vorgabe gesperrt, im normalen WLAN ist es unabhängig vom W-Bus verfügbar.
+Lokales OTA: Unter **Settings → Firmware update** die Datei **`firmware/WTT2MQTT_esp32s3_supermini_V0.1.0.bin.ota`** wählen. Das Webupdate akzeptiert Dateien mit Endung `.ota`. **Kein angeschlossenes oder versorgtes Heizgerät und keine Messwerte erforderlich.** Der angenommene Nachlauf und die initiale Startsperre blockieren das Update nicht. Nur eine eigene aktive oder gerade startende Heizanforderung muss zuvor beendet werden; während des Updates werden neue Starts abgewiesen. Im Setup-AP bleibt OTA entsprechend der WLAN-only-Vorgabe gesperrt, im normalen WLAN ist es unabhängig vom W-Bus verfügbar.
 
 Das aktuelle Image bleibt während des Uploads im anderen Slot; vor Umschaltung prüft Arduino Update das Image. Keine kryptografische Signatur und kein zugesicherter automatischer Rollback nach einem fehlerhaften Anwendungsstart. Bei OTA-Abbruch/Fehler wird nicht neu gestartet. USB-Wiederherstellung bleibt möglich. OTA-Stromausfallverhalten und Flash-Latenzen sind noch am Gerät zu prüfen.
 

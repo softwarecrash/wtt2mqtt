@@ -30,7 +30,7 @@ Für Oberflächenänderungen kann separat `python tools/test_ui.py` ausgeführt 
 ## Aufbau und Protokollierung
 
 1. Nach [WIRING.md](WIRING.md) ESP32, TJA1020 und Heizgerät verbinden. Konkrete W-Bus-Steckerbelegung und Modulpegel prüfen. Nur einen W-Bus-Master anschließen.
-2. Firmware per USB flashen, mit dem offenen Setup-AP verbinden und dort ausschließlich WLAN konfigurieren. Nach automatischer Verbindung im normalen WLAN MQTT und bei Bedarf den optionalen Webzugang konfigurieren. GPIO16 RX und GPIO17 TX anhand der Platine kontrollieren.
+2. Firmware per USB flashen, mit dem offenen Setup-AP verbinden und dort ausschließlich WLAN konfigurieren. Nach automatischer Verbindung im normalen WLAN MQTT und bei Bedarf den optionalen Webzugang konfigurieren. GPIO8 RX und GPIO9 TX anhand der Platine kontrollieren.
 3. Heizgerätetyp, Teilenummer, ECU-Ausführung, Platine, Transceivermodul, Firmwarestand und Versorgungsspannung protokollieren. Zeitstempel und TX-/RX-Log zu jedem Versuch sichern.
 4. Vor Brennerstart Kühlmittelkreislauf, Kraftstoffversorgung und Abgasführung betriebsbereit herstellen. Brennerprüfungen im Freien durchführen; Heizgeräteversorgung für den regulären Nachlauf angeschlossen lassen.
 

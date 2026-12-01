@@ -7,8 +7,8 @@ flowchart LR
     BAT["12-V-Bordnetz · abgesichert"] --> REG["Externer 3,3-V-Wandler"]
     REG --> ESP["ESP32-S3 SuperMini · 3V3"]
     BAT --> LIN["TJA1020 · BAT"]
-    ESP -- "GPIO17 TX → TXD" --> LIN
-    LIN -- "RXD → GPIO16 RX" --> ESP
+    ESP -- "GPIO9 TX → TXD" --> LIN
+    LIN -- "RXD → GPIO8 RX" --> ESP
     V["3,3 V"] -- "RXD Pull-up · z.B. 10 kΩ" --> LIN
     V -- "NSLP / SLP HIGH" --> LIN
     LIN -- "LIN · einadriger W-Bus" --> HEATER["Webasto · geprüfter W-Bus-Anschluss"]
@@ -20,8 +20,8 @@ flowchart LR
 
 | ESP32 / Versorgung | TJA1020-Funktion | Hinweis |
 |---|---|---|
-| GPIO17 TX | TXD (Eingang) | Nicht an LIN anschließen |
-| GPIO16 RX | RXD (Ausgang, Open Drain) | Pull-up ausschließlich nach 3,3 V |
+| GPIO9 TX | TXD (Eingang) | Nicht an LIN anschließen |
+| GPIO8 RX | RXD (Ausgang, Open Drain) | Pull-up ausschließlich nach 3,3 V |
 | 3,3 V | NSLP / SLP | dauerhaft High für normalen Betrieb; Modulbeschriftung prüfen |
 | abgesicherte Batteriespannung | BAT | Transceiver-Busversorgung, nicht 3,3 V |
 | GND | GND | mit ESP32 und Heizgerät gemeinsam |
@@ -35,7 +35,7 @@ NXP dokumentiert 3,3-V-kompatible Eingänge und einen Open-Drain-RXD-Ausgang: [T
 ## ESP32-S3 SuperMini
 
 - 3V3 aus einem externen ausreichend belastbaren, geschützten Wandler. Bordnetztransienten, Verpolung und Sicherungen müssen durch die Hardware berücksichtigt werden.
-- GPIO16/17 sind die Softwarevorgaben. SuperMini-Ausführungen unterscheiden sich; GPIO17 muss tatsächlich erreichbar sein. Andernfalls TX in der Weboberfläche auf einen herausgeführten freien Pin legen und neu starten.
+- GPIO8/9 sind die Softwarevorgaben. SuperMini-Ausführungen unterscheiden sich; GPIO9 muss tatsächlich erreichbar sein. Andernfalls TX in der Weboberfläche auf einen herausgeführten freien Pin legen und neu starten.
 - GPIO19/20 sind für natives USB reserviert. Boot-Straps und Flash/PSRAM-Pins werden in der GPIO-Validierung ausgeschlossen. Die freigegebene Auswahl beweist nicht, dass jeder Pin auf jeder Platine herausgeführt ist.
 - Standardprofil: 4 MB Flash, kein aktiviertes PSRAM, kein Display/LED-Pin automatisch belegt.
 - USB und externe 3,3-V-Versorgung nur zusammen nutzen, wenn die konkrete Platine die Versorgung korrekt entkoppelt; keinen unbekannten Regler rückspeisen.

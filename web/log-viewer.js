@@ -34,7 +34,7 @@ class LogViewer {
   atBottom() { return this.field.scrollHeight - this.field.clientHeight - this.field.scrollTop <= 4; }
   setLocked(locked) {
     this.locked = locked;
-    this.lockButton.textContent = locked ? '🔒 Entsperren':'🔓 Sperren';
+    this.lockButton.textContent = locked ? '🔒 Unlock':'🔓 Lock';
     this.lockButton.setAttribute('aria-pressed',String(locked));
     this.field.dataset.locked = String(locked);
     if (!locked) {
@@ -79,19 +79,19 @@ class LogViewer {
   }
   updateStatus() {
     if (!this.lockButton.hasAttribute('aria-pressed')) {
-      this.lockButton.textContent = '🔓 Sperren'; this.lockButton.setAttribute('aria-pressed','false');
+      this.lockButton.textContent = '🔓 Lock'; this.lockButton.setAttribute('aria-pressed','false');
     }
     const count = this.field.value ? this.field.value.trimEnd().split('\n').length : 0;
     this.status.textContent = this.locked
-      ? `Ansicht gesperrt · ${count} Zeilen${this.buffer !== this.field.value ? ' · neue Daten warten':''}`
-      : `Live · ${count} Zeilen · folgt automatisch`;
+      ? `Paused · ${count} lines${this.buffer !== this.field.value ? ' · new lines available':''}`
+      : `Live · ${count} lines`;
   }
   async copy() {
     const value = this.field.value;
-    if (!value) return this.notify('Log ist leer.');
+    if (!value) return this.notify('Log is empty.');
     try {
       if (window.isSecureContext && navigator.clipboard?.writeText) {
-        try { await navigator.clipboard.writeText(value); this.notify('Log kopiert.'); return; } catch (_) { /* HTTP/permissions fallback below */ }
+        try { await navigator.clipboard.writeText(value); this.notify('Log copied.'); return; } catch (_) { /* HTTP/permissions fallback below */ }
       }
       const active = document.activeElement;
       const start = this.field.selectionStart, end = this.field.selectionEnd, top = this.field.scrollTop;
@@ -105,14 +105,14 @@ class LogViewer {
         this.field.setSelectionRange(start,end); this.field.scrollTop = top;
       }
       if (!copied) throw new Error('Copy unavailable');
-      this.notify('Log kopiert.');
+      this.notify('Log copied.');
     } catch (_) {
       this.setLocked(true); this.field.focus({preventScroll:true}); this.field.select();
-      this.notify('Log markiert. Mit Strg+C oder der Kopieren-Funktion des Geräts kopieren.');
+      this.notify('Log selected. Press Ctrl+C to copy.');
     }
   }
   download() {
-    if (!this.field.value) return this.notify('Log ist leer.');
+    if (!this.field.value) return this.notify('Log is empty.');
     const url = URL.createObjectURL(new Blob([this.field.value],{type:'text/plain;charset=utf-8'}));
     const link = document.createElement('a'); link.href = url; link.download = this.controls.filename;
     link.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);

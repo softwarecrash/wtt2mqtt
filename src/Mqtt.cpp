@@ -108,15 +108,15 @@ void Network::discovery() {
     if (!cfg_.discovery) return;
     struct Entity { const char* domain; const char* key; const char* name; const char* unit; const char* deviceClass; };
     const Entity entities[] = {
-        {"sensor","temperature","Kuehlmitteltemperatur","°C","temperature"},
-        {"sensor","voltage","Versorgungsspannung","V","voltage"},
-        {"sensor","power","Heizleistung","W","power"},
-        {"sensor","glow_milliohm","Gluehstiftwiderstand","mΩ",nullptr},
-        {"sensor","phase","Betriebszustand (beobachtet/abgeleitet)",nullptr,nullptr},
-        {"sensor","communication_error","Kommunikationsdiagnose",nullptr,nullptr},
-        {"sensor","fault_count","Gespeicherte Fehler",nullptr,nullptr},
-        {"binary_sensor","flame","Flamme",nullptr,nullptr},
-        {"switch","requested","Heizanforderung",nullptr,nullptr}
+        {"sensor","temperature","Coolant temperature","°C","temperature"},
+        {"sensor","voltage","Supply voltage","V","voltage"},
+        {"sensor","power","Heat output","W","power"},
+        {"sensor","glow_milliohm","Glow plug resistance","mΩ",nullptr},
+        {"sensor","phase","Operating state (observed or inferred)",nullptr,nullptr},
+        {"sensor","communication_error","Communication status",nullptr,nullptr},
+        {"sensor","fault_count","Stored faults",nullptr,nullptr},
+        {"binary_sensor","flame","Flame",nullptr,nullptr},
+        {"switch","requested","Heating request",nullptr,nullptr}
     };
     for (const auto& e : entities) {
         JsonDocument d;

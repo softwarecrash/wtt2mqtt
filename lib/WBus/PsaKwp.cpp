@@ -64,7 +64,15 @@ void PsaKwp::finish(uint32_t now, Snapshot& state, bool valid, const uint8_t* pd
         } else {
             uint8_t did=dids[step_]; int slot=rawSlot(did);
             if(pdu[0]!=0x61 || pdu[1]!=did || slot<0) valid=false;
-            else if(did==0xCC || did==0xCD || did==0xCE) {
+            else if(did==0xCC || did==0xCD) {
+                if(size!=5 || pdu[4]>=60) valid=false;
+                else {
+                    state.psaRaw[slot]=pdu[2];
+                    state.psaRaw2[slot]=pdu[3];
+                    state.psaDurationMinutes[did-0xCC]=pdu[4];
+                    state.psaValidMask |= uint16_t(1u<<slot);
+                }
+            } else if(did==0xCE) {
                 if(size!=4) valid=false;
                 else { state.psaRaw[slot]=pdu[2]; state.psaRaw2[slot]=pdu[3]; state.psaValidMask |= uint16_t(1u<<slot); }
             } else {

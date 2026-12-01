@@ -114,7 +114,7 @@ void Network::routes() {
                 else {
                     wifiScanResumePending_ = true;
                     d["running"] = false;
-                    d["error"] = "WLAN-Suche konnte nicht gestartet werden";
+                    d["error"] = "Could not start Wi-Fi scan";
                     sendJson(d); return;
                 }
             }
@@ -126,7 +126,7 @@ void Network::routes() {
             if (n == WIFI_SCAN_RUNNING) d["running"] = true;
             else if (n < 0) {
                 d["running"] = false;
-                d["error"] = "WLAN-Suche fehlgeschlagen";
+                d["error"] = "Wi-Fi scan failed";
                 wifiScanActive_ = false;
                 wifiScanResumePending_ = true;
                 WiFi.scanDelete();
@@ -186,7 +186,9 @@ void Network::upload() {
     if (u.status == UPLOAD_FILE_START) {
         uploadStarted_ = uploadOk_ = false; uploadBytes_ = 0;
         if (isSetupRequest() || (cfg_.webAuthEnabled() && !server_.authenticate(cfg_.adminUser.c_str(), cfg_.adminPassword.c_str())) || server_.header("X-WTT2MQTT") != "1") return;
-        if (otaActive.load()) return;
+        String filename = u.filename;
+        filename.toLowerCase();
+        if (!filename.endsWith(".ota") || otaActive.load()) return;
         serviceReady = restartReady = false; otaActive = true;
         // Explicit acknowledgement from the bus owner prevents START/OTA snapshot races.
         uint32_t started = millis();

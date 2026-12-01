@@ -130,6 +130,7 @@ void stateJson(JsonDocument& d) {
         v["did"]=did;
         if(psaDids[i]==0xCC || psaDids[i]==0xCD || psaDids[i]==0xCE) { v["raw_high"]=s.psaRaw[i]; v["raw_low"]=s.psaRaw2[i]; }
         else v["raw"]=s.psaRaw[i];
+        if(psaDids[i]==0xCC || psaDids[i]==0xCD) v["minutes"]=s.psaDurationMinutes[psaDids[i]-0xCC];
     }
     d["psa_fault_count"] = nullptr; if(s.psaFaultsValid) d["psa_fault_count"]=s.psaFaultCount;
     d["psa_fault_age_seconds"] = s.psaFaultsValid ? int(uint32_t(millis()-s.psaFaultAt)/1000) : -1;
@@ -139,8 +140,8 @@ void stateJson(JsonDocument& d) {
         f["code"]=code; auto extra=f["raw_data"].to<JsonArray>();
         for(uint8_t j=0;j<3;++j) extra.add(s.psaFaultExtra[i][j]);
         uint8_t mapped=s.psaFaultCommonCodes[i];
-        if(mapped!=0xFF) { char mappedText[5]; snprintf(mappedText,sizeof mappedText,"0x%02X",mapped); f["webasto_code"]=mappedText; const char* desc=averiaTexto(mapped,2); f["text"]=desc?desc:"Bekannte Webasto-Fehlerklasse"; }
-        else f["text"]="Unbekannter PSA-Rohcode";
+        if(mapped!=0xFF) { char mappedText[5]; snprintf(mappedText,sizeof mappedText,"0x%02X",mapped); f["webasto_code"]=mappedText; const char* desc=averiaTexto(mapped,1); f["text"]=desc?desc:"Known Webasto fault class"; }
+        else f["text"]="Unknown PSA fault code";
     }
     d["protocol_control_supported"] = s.protocolControlSupported;
     d["protocol_detection_active"] = s.protocolDetectionActive;
@@ -159,8 +160,8 @@ void stateJson(JsonDocument& d) {
     auto faults = d["faults"].to<JsonArray>();
     if (s.faultsValid) for (int i = 0; i < s.faultCount; ++i) {
         auto f = faults.add<JsonObject>(); char code[5]; snprintf(code, sizeof code, "0x%02X", s.codes[i]);
-        f["code"] = code; f["count"] = s.counts[i]; const char* text = averiaTexto(s.codes[i], 2);
-        f["text"] = text ? text : "Unbekannter Fehlercode";
+        f["code"] = code; f["count"] = s.counts[i]; const char* text = averiaTexto(s.codes[i], 1);
+        f["text"] = text ? text : "Unknown fault code";
     }
     d["update_safe"] = canUpdate.load(); d["ota_active"] = otaActive.load(); d["free_heap"] = ESP.getFreeHeap();
 }
