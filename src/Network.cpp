@@ -88,7 +88,16 @@ void Network::routes() {
         else if (a == "diagnose") action = wtt::Action::Diagnose;
         else if (a == "scan") action = wtt::Action::Scan;
         else if (a == "scan-stop") action = wtt::Action::CancelScan;
-        else { server_.send(400,"text/plain","Allowed: start, stop, diagnose, scan, scan-stop"); return; }
+        else if (a == "psa-routine") {
+            int choice = d["choice"] | 0;
+            if (choice < 1 || choice > 2) { server_.send(400,"text/plain","Unknown PSA routine"); return; }
+            if (!heaterSnapshot().psaOnline || !enqueue(wtt::Action::PsaRoutine, uint8_t(choice))) {
+                server_.send(409,"text/plain","PSA routine unavailable"); return;
+            }
+            server_.send(202,"application/json","{\"queued\":true}");
+            return;
+        }
+        else { server_.send(400,"text/plain","Unknown command"); return; }
         int minutes = d["minutes"] | int(cfg_.minutes);
         if (minutes < 1 || minutes > 120) { server_.send(400,"text/plain","Duration must be 1..120 min"); return; }
         bool ok = enqueue(action, uint8_t(minutes));

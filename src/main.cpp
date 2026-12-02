@@ -8,6 +8,8 @@
 #include <ProtocolScan.h>
 #include <PsaKwp.h>
 #include <driver/gpio.h>
+#include <WiFi.h>
+#include <esp32-hal-rgb-led.h>
 static Config config;
 class UartPort final: public wtt::Port {
     // Isolate GPIO edge instrumentation from the UART receive path.
@@ -133,6 +135,7 @@ static wtt::ProtocolScan scanner(port);
 static wtt::PsaKwp psa(port);
 static bool scanPending = false;
 static bool startupDetection = false;
+static uint32_t lastPsaRecovery = 0;
 static int8_t activeProtocol = -1;
 static char psaIdentificationRaw[85]{};
 static void copyPsaState(const wtt::Snapshot& from,wtt::Snapshot& to) {
@@ -193,13 +196,34 @@ static void scanPsaIdentification(const uint8_t* bytes,size_t n) {
         pos+=snprintf(psaIdentificationRaw+pos,sizeof(psaIdentificationRaw)-pos,"%02X%s",bytes[i],i+1<n?" ":"");
     logLine("PSA identification response validated: %s",psaIdentificationRaw);
 }
+static void updateStatusLed(const Network& network) {
+    constexpr int pin = WTT_STATUS_LED_GPIO;
+    if (pin < 0 || config.rx == pin || config.tx == pin) return;
+    static uint32_t lastUpdate = 0, lastColor = 0xFFFFFFFF;
+    const uint32_t now = millis();
+    if (!wtt::elapsed(now,lastUpdate,125)) return;
+    lastUpdate = now;
+    const auto state = heaterSnapshot();
+    const bool blink = (now / 500) % 2 == 0;
+    const bool heaterOnline = state.online || state.psaOnline;
+    uint32_t color;
+    if (otaActive.load()) color = blink ? 0x140018 : 0;
+    else if (WiFi.status() != WL_CONNECTED) color = blink ? 0x000018 : 0;
+    else if (state.protocolDetectionActive || state.scanActive) color = blink ? 0x001616 : 0;
+    else if (!heaterOnline) color = 0x180000;
+    else if (!config.broker.isEmpty() && !network.mqttConnected()) color = 0x181000;
+    else color = 0x001800;
+    if (color == lastColor) return;
+    neopixelWrite(static_cast<uint8_t>(pin), uint8_t(color >> 16), uint8_t(color >> 8), uint8_t(color));
+    lastColor = color;
+}
 static void networkTask(void*) {
     static_assert(configUSE_PREEMPTION == 1 && configUSE_TIME_SLICING == 1,
                   "Network worker requires preemptive time slicing with IDLE0");
     Network network(config); network.begin();
     // Always block for at least one tick, even if pdMS_TO_TICKS(2) rounds to zero.
     const TickType_t pause = pdMS_TO_TICKS(2) > 0 ? pdMS_TO_TICKS(2) : 1;
-    for (;;) { network.tick(); vTaskDelay(pause); }
+    for (;;) { updateStatusLed(network); network.tick(); vTaskDelay(pause); }
 }
 void setup() {
     Serial.begin(115200); Serial.setTxTimeoutMs(0); config.begin();
@@ -230,12 +254,15 @@ void loop() {
         bool allowed = !(otaActive.load() && c.action != wtt::Action::Stop);
         bool ok = false;
         if(c.action==wtt::Action::Scan) {
-            ok=allowed && heater.restartSafe() && !scanPending && !scanner.active();
+            ok=allowed && heater.restartSafe() && !psa.routineBusy() && !scanPending && !scanner.active();
             if(ok) ok=scanRecording(true);
             if(ok) { scanPending=true; psaIdentificationRaw[0]=0; logLine("SCAN queued; normal polling paused; wakeup RX capture + legacy fault read enabled"); }
         } else if(c.action==wtt::Action::CancelScan || c.action==wtt::Action::Stop) {
             scanPending=false; scanner.cancel();
             ok=allowed && (c.action==wtt::Action::CancelScan || (activeProtocol==0 && heater.command(c.action,c.minutes,now)));
+        } else if(c.action==wtt::Action::PsaRoutine) {
+            ok=allowed && activeProtocol==5 && psaIdentificationRaw[0] && !startupDetection &&
+                !scanPending && !scanner.active() && heaterSnapshot().psaOnline && psa.queueRoutine(c.minutes);
         } else if(!scanPending && !scanner.active()) ok=allowed && activeProtocol==0 && heater.command(c.action,c.minutes,now);
         logLine("Command %u %s",unsigned(c.action),ok ? "accepted" : "rejected");
     }
@@ -259,6 +286,17 @@ void loop() {
     auto snapshot=heater.snapshot(); copyPsaState(heaterSnapshot(),snapshot);
     snapshot.scanActive=scanPending || scanner.active(); snapshot.scanProfile=scanner.profile();
     psa.tick(now,snapshot,activeProtocol==5 && psaIdentificationRaw[0] && !startupDetection && !snapshot.scanActive);
+    if(activeProtocol==5 && !snapshot.psaOnline && !startupDetection && !snapshot.scanActive &&
+        !serviceRequested && !psa.routineBusy() && wtt::elapsed(now,lastPsaRecovery,10000) &&
+        wtt::elapsed(now,snapshot.psaAt,15000) && scanRecording(true)) {
+        lastPsaRecovery=now;
+        psa.pause();
+        psaIdentificationRaw[0]=0;
+        logLine("PSA link lost; reopening diagnostic session");
+        scanner.start(now,5);
+        snapshot.scanActive=scanner.active();
+        snapshot.scanProfile=scanner.profile();
+    }
     strlcpy(snapshot.protocol,activeProtocolName(),sizeof snapshot.protocol);
     strlcpy(snapshot.psaIdentification,psaIdentificationRaw,sizeof snapshot.psaIdentification);
     snapshot.protocolReady=activeProtocol>=0 && !startupDetection;
@@ -274,8 +312,8 @@ void loop() {
     // Probe responses never become normal W-Bus telemetry or enable starts.
     if(snapshot.scanActive) { snapshot.online=false; snapshot.sensorsValid=false; }
     storeSnapshot(snapshot); canUpdate = heater.updateSafe(now);
-    serviceReady = serviceRequested && heater.updateSafe(now);
-    restartReady = serviceRequested && heater.restartSafe();
+    serviceReady = serviceRequested && !psa.routineBusy() && heater.updateSafe(now);
+    restartReady = serviceRequested && !psa.routineBusy() && heater.restartSafe();
     pumpUsbLog();
     // Bounded, local USB commands. Never accept arbitrary bus writes.
     static char line[40]; static size_t pos = 0;

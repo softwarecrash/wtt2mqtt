@@ -28,24 +28,40 @@ uint8_t commonFaultCode(uint16_t psaCode) {
 }
 
 void PsaKwp::begin(uint32_t now) {
+    queuedRoutine_=activeRoutine_=0;
     phase_=Gap; step_=0; since_=now; rxSize_=txSize_=txAt_=0; lastFaultPoll_=now-60000;
 }
 void PsaKwp::pause() {
+    queuedRoutine_=activeRoutine_=0;
     phase_=Idle; rxSize_=txSize_=txAt_=0;
 }
+bool PsaKwp::queueRoutine(uint8_t choice) {
+    if(choice<1 || choice>2 || phase_==Idle || queuedRoutine_ || activeRoutine_) return false;
+    queuedRoutine_=choice;
+    return true;
+}
 void PsaKwp::send(uint32_t now) {
-    uint8_t pdu[3]{}; size_t pduSize;
-    if(step_==FaultStep) { pdu[0]=0x17; pdu[1]=0xFF; pdu[2]=0x00; pduSize=3; }
+    activeRoutine_=queuedRoutine_; queuedRoutine_=0;
+    routineReplyPending_=false;
+    uint8_t pdu[4]{}; size_t pduSize;
+    if(activeRoutine_) { pdu[0]=0x31; pdu[1]=activeRoutine_==1?0xA3:0xA1; pduSize=activeRoutine_==1?3:4; }
+    else if(step_==FaultStep) { pdu[0]=0x17; pdu[1]=0xFF; pdu[2]=0x00; pduSize=3; }
     else { pdu[0]=0x21; pdu[1]=dids[step_]; pduSize=2; }
     tx_[0]=uint8_t(0x80+pduSize); tx_[1]=0x01; tx_[2]=0xF1;
     for(size_t i=0;i<pduSize;++i) tx_[3+i]=pdu[i];
     uint8_t sum=0; for(size_t i=0;i<3+pduSize;++i) sum=uint8_t(sum+tx_[i]);
     tx_[3+pduSize]=sum; txSize_=4+pduSize; txAt_=1; rxSize_=0;
-    if(trace) trace("PSA_TX",tx_,txSize_);
+    if(trace) trace(activeRoutine_?"PSA_ROUTINE_TX":"PSA_TX",tx_,txSize_);
     port_.write(tx_,1); phase_=Transmit; since_=now;
 }
 
 void PsaKwp::finish(uint32_t now, Snapshot& state, bool valid, const uint8_t* pdu, size_t size) {
+    if(activeRoutine_) {
+        if(trace) trace(pdu ? "PSA_ROUTINE_REPLY" : "PSA_ROUTINE_TIMEOUT",pdu ? pdu : tx_,pdu ? size : txSize_);
+        activeRoutine_=0;
+        phase_=Gap; since_=now; txSize_=txAt_=rxSize_=0;
+        return;
+    }
     bool faultRequest=step_==FaultStep;
     if(valid && pdu && size>=2) {
         if(step_==FaultStep) {
@@ -119,6 +135,20 @@ bool PsaKwp::parseFrame(uint32_t now, const uint8_t* frame, size_t n, Snapshot& 
     if(trace) trace("PSA_RX",frame,n);
     const uint8_t* pdu=frame+3;
     size_t pduSize=payload;
+    if(activeRoutine_) {
+        const bool positive=pduSize>=2 && pdu[0]==0x71 && pdu[1]==tx_[4];
+        const bool negative=pduSize>=3 && pdu[0]==0x7F && pdu[1]==0x31;
+        if(negative && pdu[2]==0x78) {
+            if(trace) trace("PSA_ROUTINE_PENDING",pdu,pduSize);
+            routineReplyPending_=true;
+            const size_t consumed=size_t(frame-rx_)+n;
+            rxSize_-=consumed;
+            memmove(rx_,rx_+consumed,rxSize_);
+            return true;
+        }
+        if(positive || negative) finish(now,state,positive,pdu,pduSize);
+        return positive || negative;
+    }
     if(pdu[0]==0x7F && pduSize>=3 && pdu[1]==(step_==FaultStep?0x17:0x21)) {
         finish(now,state,false); return true;
     }
@@ -130,6 +160,10 @@ bool PsaKwp::parseFrame(uint32_t now, const uint8_t* frame, size_t n, Snapshot& 
 }
 
 void PsaKwp::receive(uint32_t now, Snapshot& state) {
+    if(activeRoutine_ && routineReplyPending_ && elapsed(now,since_,5000)) {
+        finish(now,state,false);
+        return;
+    }
     for(unsigned budget=0;budget<128;++budget) {
         int c=port_.read(); if(c<0) break;
         if(rxSize_<sizeof rx_) rx_[rxSize_++]=uint8_t(c);
@@ -144,7 +178,7 @@ void PsaKwp::receive(uint32_t now, Snapshot& state) {
         if(parseFrame(now,rx_+off,frameSize,state)) return;
         off+=frameSize;
     }
-    if(elapsed(now,since_,1000)) finish(now,state,false);
+    if(!routineReplyPending_ && elapsed(now,since_,1000)) finish(now,state,false);
 }
 
 void PsaKwp::tick(uint32_t now, Snapshot& state, bool enabled) {

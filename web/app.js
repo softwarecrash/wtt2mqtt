@@ -3,12 +3,11 @@
 const $ = id => document.getElementById(id);
 const wifiIcon = createWifiIcon();
 $('wifiIcon').replaceWith(wifiIcon);
-let config, latest, serialPort, serialWriter, noticeTimer, polling = false, uploading = false;
+let config, latest, noticeTimer, polling = false, uploading = false;
 const phases = {unknown:'Unknown',combustion_observed:'Combustion detected',cooldown_estimated:'Cooldown inferred',start_or_control_pause_inferred:'Startup or idle inferred',no_flame_observed:'No flame detected'};
 function text(id, value) { $(id).textContent = value ?? '—'; }
 function notice(message) { text('notice', message); $('notice').hidden = false; clearTimeout(noticeTimer); noticeTimer = setTimeout(() => $('notice').hidden = true, 8000); }
 const logView = new LogViewer('log',{lock:'logLock',copy:'copyLog',select:'selectLog',clear:'clearLog',download:'downloadLog',wrap:'logWrap',status:'logStatus',filename:'wtt2mqtt.log'},notice);
-const serialView = new LogViewer('serialLog',{lock:'serialLock',copy:'serialCopy',select:'serialSelect',clear:'serialClear',download:'serialDownload',wrap:'serialWrap',status:'serialStatus',filename:'wtt2mqtt-usb.log'},notice);
 const scanLogView = new LogViewer('scanLog',{lock:'scanLogLock',copy:'scanLogCopy',select:'scanLogSelect',clear:'scanLogClear',download:'scanLogDownload',wrap:'scanLogWrap',status:'scanLogStatus',filename:'wtt2mqtt-scan.log'},notice);
 $('scanLogLoad').onclick = async () => {
   try { const value=await api('scan-log'); scanLogView.buffer=value; scanLogView.setLocked(false); notice(value ? 'Scan log loaded.':'No scan log available yet.'); }
@@ -82,6 +81,18 @@ async function command(action) {
 }
 $('start').onclick = () => command('start'); $('stop').onclick = () => command('stop'); $('diagnoseButton').onclick = () => command('diagnose');
 $('protocolScan').onclick = () => command('scan'); $('protocolScanStop').onclick = () => command('scan-stop');
+const psaRoutineButtons = document.querySelectorAll('[data-psa-routine]');
+for (const button of psaRoutineButtons) {
+  button.onclick = async () => {
+    if (!window.confirm(button.textContent + '? The effect on the heater is unverified.')) return;
+    try {
+      await api('command',{action:'psa-routine',choice:Number(button.dataset.psaRoutine)});
+      text('psaRoutineStatus','Request queued. See the live log for the reply or timeout.');
+    } catch (error) {
+      text('psaRoutineStatus',error.message);
+    }
+  };
+}
 $('restart').onclick = async () => { try { await api('restart',{}); notice('ESP32 restarting. Reload in a few seconds.'); } catch (e) { notice(e.message); } };
 let wifiScanBusy = false;
 function renderNetworks(networks) {
@@ -134,6 +145,8 @@ async function refresh() {
     text('connection',s.protocol_detection_active ? 'Detecting protocol …' : s.protocol_ready ? (s.protocol_control_supported ? `${s.active_protocol} · ${s.online ? 'online':'no W-Bus reply'}` : `${s.active_protocol} detected`) : 'No protocol detected');
     const isPsa = s.protocol_ready && String(s.active_protocol ?? '').startsWith('PSA');
     $('psaPanel').hidden = !isPsa;
+    $('psaRoutinePanel').hidden = !isPsa;
+    for (const button of psaRoutineButtons) button.disabled = !s.psa_online || s.scan_active || s.ota_active;
     $('legacyFaultPanel').hidden = isPsa;
     $('legacyDevicePanel').hidden = isPsa;
     const counters = new Map((s.psa_raw_signals ?? []).map(item => [item.did,item]));
@@ -239,15 +252,4 @@ $('otaForm').onsubmit = async event => {
   request.timeout = 120000;
   request.send(data);
 };
-$('serialConnect').onclick = async () => {
-  try {
-    if (!navigator.serial || !isSecureContext) throw new Error('WebSerial requires Chrome or Edge on localhost or HTTPS. You can also use PlatformIO Serial Monitor.');
-    serialPort = await navigator.serial.requestPort(); await serialPort.open({baudRate:115200});
-    serialWriter = serialPort.writable.getWriter(); const reader = serialPort.readable.getReader(), decoder = new TextDecoder();
-    $('serialConnect').disabled = true;
-    try { for (;;) { const {value,done} = await reader.read(); if (done) break; serialView.append(decoder.decode(value,{stream:true})); } }
-    finally { reader.releaseLock(); serialWriter.releaseLock(); serialWriter = null; await serialPort.close(); $('serialConnect').disabled = false; }
-  } catch (e) { notice(e.message); }
-};
-$('serialForm').onsubmit = async e => { e.preventDefault(); if (!serialWriter) return notice('Connect the USB console first.'); try { await serialWriter.write(new TextEncoder().encode($('serialCommand').value+'\n')); } catch (err) { notice(err.message); } };
 loadConfig().catch(e=>notice(e.message)); refresh(); setInterval(refresh,2000);

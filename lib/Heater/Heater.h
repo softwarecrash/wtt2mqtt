@@ -3,7 +3,7 @@
 #include <WBus.h>
 #include <ProtocolScan.h>
 namespace wtt {
-enum class Action : uint8_t { Start, Stop, Diagnose, Scan, CancelScan };
+enum class Action : uint8_t { Start, Stop, Diagnose, Scan, CancelScan, PsaRoutine };
 struct Snapshot {
     Sensors sensors;
     bool online = false, sensorsValid = false, requested = false, cooldown = true;

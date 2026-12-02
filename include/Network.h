@@ -10,6 +10,7 @@ public:
     explicit Network(const Config& cfg): cfg_(cfg), pendingConfig_(cfg), wifiSsid_(cfg.ssid), wifiPassword_(cfg.wifiPassword), wifiHostname_(cfg.hostname) {}
     void begin();
     void tick();
+    bool mqttConnected() const { return connected_.load(); }
 private:
     const Config& cfg_;
     Config pendingConfig_;

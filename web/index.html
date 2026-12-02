@@ -21,10 +21,17 @@
 </section>
 <section id="menu" hidden>
   <nav class="button-stack" aria-label="Settings">
-    <a class="button" href="#wifi">Wi-Fi settings</a><a class="button" href="#mqtt">MQTT settings</a><a class="button" href="#device">Device configuration</a><a class="button" href="#diagnose">Heater diagnostics</a><a class="button" href="#firmware">Firmware update</a><a class="button" href="#debug">Debugging &amp; WebSerial</a><a class="button secondary" href="#dashboard">Back to dashboard</a>
+    <a class="button" href="#wifi">Wi-Fi settings</a><a class="button" href="#mqtt">MQTT settings</a><a class="button" href="#device">Device configuration</a><a class="button" href="#diagnose">Heater diagnostics</a><a class="button" href="#firmware">Firmware update</a><a class="button" href="#debug">Debugging</a><a class="button secondary" href="#dashboard">Back to dashboard</a>
   </nav>
 </section>
 <section id="diagnose" hidden>
+  <details class="panel" id="psaRoutinePanel" hidden><summary>PSA routine tests</summary>
+    <div class="button-stack">
+      <button type="button" data-psa-routine="1">Send 31 A3 00</button>
+      <button type="button" data-psa-routine="2">Send 31 A1 00 00</button>
+    </div>
+    <p id="psaRoutineStatus" class="hint" role="status"></p>
+  </details>
   <details class="panel"><summary>Saved scan log</summary><button id="scanLogLoad">Load scan log</button><button id="scanLogLock" class="secondary compact" aria-pressed="false">Lock</button><div class="log-toolbar"><button id="scanLogCopy" class="secondary compact">Copy log</button><button id="scanLogSelect" class="secondary compact">Select all</button><button id="scanLogDownload" class="secondary compact">Download</button><button id="scanLogClear" class="secondary compact">Clear view</button></div><textarea id="scanLog" class="log-window" readonly wrap="soft" spellcheck="false" aria-label="Scan log"></textarea><div class="log-options"><label class="check"><input id="scanLogWrap" type="checkbox" checked>Word wrap</label><span id="scanLogStatus" class="hint" role="status"></span></div></details>
   <div class="panel"><h2>Protocol scan</h2><button id="protocolScan">Scan protocols</button><button id="protocolScanStop" class="secondary">Cancel scan</button><p id="protocolScanState" role="status">Not started</p><dl id="protocolScanResults"></dl></div>
   <div class="panel" id="legacyDevicePanel"><h2>Heater diagnostics</h2><button id="diagnoseButton">Read diagnostics</button><h3>Control unit</h3><dl id="deviceInfo"></dl></div>
@@ -64,10 +71,6 @@
     <textarea id="log" class="log-window" rows="24" readonly wrap="soft" spellcheck="false" aria-label="W-Bus log"></textarea>
     <div class="log-options"><label class="check"><input id="logWrap" type="checkbox" checked>Word wrap</label><span id="logStatus" class="hint" role="status">Live</span></div>
   </div>
-  <div class="panel"><h3>USB WebSerial</h3><button id="serialConnect" class="secondary">Connect USB console</button>
-    <div class="panel-heading"><span class="hint">USB output</span><button id="serialLock" type="button" class="secondary compact" aria-pressed="false">🔓 Lock</button></div>
-    <div class="log-toolbar"><button id="serialCopy" type="button" class="secondary compact">Copy log</button><button id="serialSelect" type="button" class="secondary compact">Select all</button><button id="serialDownload" type="button" class="secondary compact">Download</button><button id="serialClear" type="button" class="secondary compact">Clear</button></div>
-    <textarea id="serialLog" class="log-window" rows="16" readonly wrap="soft" spellcheck="false" aria-label="USB log"></textarea><div class="log-options"><label class="check"><input id="serialWrap" type="checkbox" checked>Word wrap</label><span id="serialStatus" class="hint" role="status">Live</span></div>
-    <form id="serialForm"><label>USB command<input id="serialCommand" maxlength="32" placeholder="status"></label><button>Send</button></form></div><a class="button secondary" href="#menu">Back to menu</a>
+  <a class="button secondary" href="#menu">Back to menu</a>
 </section>
 </main><footer>WTT2MQTT 0.1.0 · GPLv3</footer><div id="notice" role="status" aria-live="polite" hidden></div></div></body></html>
